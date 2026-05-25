@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NACA 4-Digit Airfoil Designer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;500;700&display=swap');
+
+  :root {
+    --bg:       #0a0c10;
+    --panel:    #111520;
+    --border:   #1e2a3a;
+    --accent:   #00d4ff;
+    --accent2:  #ff6b35;
+    --text:     #c8d8e8;
+    --muted:    #4a6070;
+    --surface:  #161d28;
+    --grid:     #0f1820;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 28px 16px 48px;
+    background-image:
+      radial-gradient(ellipse 80% 40% at 50% -10%, rgba(0,140,200,0.08) 0%, transparent 70%);
+  }
+
+  header {
+    width: 100%;
+    max-width: 960px;
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 14px;
+  }
+
+  header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: #fff;
+  }
+
+  header h1 span { color: var(--accent); }
+
+  #naca-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.5rem;
+    color: var(--accent);
+    letter-spacing: .2em;
+    transition: color .2s;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 20px;
+    width: 100%;
+    max-width: 960px;
+  }
+
+  /* ── Controls panel ── */
+  .controls {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 22px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .ctrl-group label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: .8rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .ctrl-group label span {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.1rem;
+    color: var(--accent);
+  }
+
+  .ctrl-group p {
+    font-size: .72rem;
+    color: var(--muted);
+    margin-top: 6px;
+    line-height: 1.5;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    transition: transform .15s;
+  }
+
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.4); }
+
+  /* ── Right column ── */
+  .right { display: flex; flex-direction: column; gap: 16px; }
+
+  /* ── SVG canvas ── */
+  .canvas-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  svg#airfoil { display: block; width: 100%; height: auto; }
+
+  /* ── Metrics bar ── */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  .metric {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 10px 14px;
+    text-align: center;
+  }
+
+  .metric .val {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.2rem;
+    color: var(--accent);
+    display: block;
+  }
+
+  .metric .lbl {
+    font-size: .68rem;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: var(--muted);
+    margin-top: 3px;
+    display: block;
+  }
+
+  /* ── Table ── */
+  .table-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .table-wrap h3 {
+    font-size: .78rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: .14em;
+    color: var(--muted);
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: .8rem;
+  }
+
+  thead th {
+    background: var(--grid);
+    color: var(--muted);
+    text-transform: uppercase;
+    font-size: .68rem;
+    letter-spacing: .12em;
+    padding: 7px 12px;
+    text-align: right;
+    border-bottom: 1px solid var(--border);
+  }
+
+  thead th:first-child { text-align: center; }
+
+  tbody tr:nth-child(even) { background: rgba(255,255,255,.018); }
+
+  tbody td {
+    padding: 5px 12px;
+    text-align: right;
+    color: var(--text);
+    border-bottom: 1px solid rgba(30,42,58,.5);
+  }
+
+  tbody td:first-child {
+    text-align: center;
+    color: var(--muted);
+    font-size: .7rem;
+  }
+
+  tbody td.pos { color: #4ecdc4; }
+  tbody td.neg { color: var(--accent2); }
+  tbody td.sym { color: var(--text); }
+
+  /* ── Footer note ── */
+  footer {
+    margin-top: 32px;
+    font-size: .7rem;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: .06em;
+  }
+
+  @media (max-width: 700px) {
+    .layout { grid-template-columns: 1fr; }
+    .metrics { grid-template-columns: repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>NACA <span>4-Digit</span> Airfoil</h1>
+  <div id="naca-label">NACA 2412</div>
+</header>
+
+<div class="layout">
+
+  <!-- ── Controls ── -->
+  <aside class="controls">
+
+    <div class="ctrl-group">
+      <label>Camber max <em>m</em> <span id="val-m">2</span>%</label>
+      <input type="range" id="sl-m" min="0" max="9" step="1" value="2">
+      <p>Prima cifra NACA. Rapporto tra camber massima e corda (×10⁻²).</p>
+    </div>
+
+    <div class="ctrl-group">
+      <label>Posizione camber <em>p</em> <span id="val-p">4</span>×10%</label>
+      <input type="range" id="sl-p" min="1" max="9" step="1" value="4">
+      <p>Seconda cifra. Posizione della camber massima dalla leading edge (×10⁻¹).</p>
+    </div>
+
+    <div class="ctrl-group">
+      <label>Spessore <em>t</em> <span id="val-t">12</span>%</label>
+      <input type="range" id="sl-t" min="1" max="40" step="1" value="12">
+      <p>Ultime due cifre. Spessore massimo come percentuale della corda.</p>
+    </div>
+
+    <div class="ctrl-group" style="border-top:1px solid var(--border);padding-top:18px;">
+      <label style="color:var(--text);margin-bottom:0;">Equazione spessore</label>
+      <p style="font-family:'Share Tech Mono',monospace;font-size:.7rem;line-height:1.8;margin-top:8px;color:var(--muted);">
+        y_t = (t/0.20)·[<br>
+        &nbsp;0.2969·√x<br>
+        &nbsp;−0.1260·x<br>
+        &nbsp;−0.3516·x²<br>
+        &nbsp;+0.2843·x³<br>
+        &nbsp;−0.1015·x⁴]
+      </p>
+    </div>
+
+  </aside>
+
+  <!-- ── Right column ── -->
+  <div class="right">
+
+    <!-- SVG canvas -->
+    <div class="canvas-wrap">
+      <svg id="airfoil" viewBox="0 0 820 300" xmlns="http://www.w3.org/2000/svg">
+        <!-- grid -->
+        <defs>
+          <pattern id="grid" width="41" height="30" patternUnits="userSpaceOnUse">
+            <path d="M 41 0 L 0 0 0 30" fill="none" stroke="#0f1820" stroke-width="1"/>
+          </pattern>
+        </defs>
+        <rect width="820" height="300" fill="#0e1520"/>
+        <rect width="820" height="300" fill="url(#grid)"/>
+        <!-- axes -->
+        <line id="ax-chord" x1="30" y1="150" x2="790" y2="150"
+              stroke="#1e2a3a" stroke-width="1" stroke-dasharray="4 3"/>
+        <!-- chord length indicator -->
+        <line id="ln-chord" x1="30" y1="270" x2="790" y2="270"
+              stroke="#1e2a3a" stroke-width="1"/>
+        <text x="410" y="285" fill="#2a3a4a" font-family="Share Tech Mono,monospace"
+              font-size="10" text-anchor="middle">c = 1.000</text>
+        <!-- camber line -->
+        <path id="camber-path" fill="none" stroke="#ff6b35"
+              stroke-width="1.2" stroke-dasharray="5 3" opacity=".7"/>
+        <!-- upper surface -->
+        <path id="upper-fill" opacity=".12"/>
+        <path id="upper-path" fill="none" stroke="#00d4ff" stroke-width="2"/>
+        <!-- lower surface -->
+        <path id="lower-fill" opacity=".12"/>
+        <path id="lower-path" fill="none" stroke="#4ecdc4" stroke-width="2"/>
+        <!-- labels -->
+        <text x="40" y="20" fill="#2a4050" font-family="Rajdhani,sans-serif"
+              font-size="11" font-weight="500" letter-spacing="2">UPPER SURFACE</text>
+        <text x="40" y="288" fill="#2a4050" font-family="Rajdhani,sans-serif"
+              font-size="11" font-weight="500" letter-spacing="2">LOWER SURFACE</text>
+        <!-- LE/TE markers -->
+        <circle id="le-dot" cx="30" cy="150" r="4" fill="#ffffff22"
+                stroke="#ffffff44" stroke-width="1"/>
+        <circle id="te-dot" cx="790" cy="150" r="3" fill="#ffffff22"
+                stroke="#ffffff44" stroke-width="1"/>
+        <text x="18" y="154" fill="#2a4050" font-family="Share Tech Mono,monospace"
+              font-size="9" text-anchor="middle">LE</text>
+        <text x="802" y="154" fill="#2a4050" font-family="Share Tech Mono,monospace"
+              font-size="9" text-anchor="middle">TE</text>
+      </svg>
+    </div>
+
+    <!-- Metrics bar -->
+    <div class="metrics">
+      <div class="metric"><span class="val" id="m-code">NACA 2412</span><span class="lbl">Designazione</span></div>
+      <div class="metric"><span class="val" id="m-thick">12.0%</span><span class="lbl">Spessore max</span></div>
+      <div class="metric"><span class="val" id="m-camber">2.0%</span><span class="lbl">Camber max</span></div>
+      <div class="metric"><span class="val" id="m-pos">40.0%</span><span class="lbl">Pos. camber</span></div>
+    </div>
+
+    <!-- Data table -->
+    <div class="table-wrap">
+      <h3>Coordinate — 21 stazioni lungo la corda</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>x / c</th>
+            <th>y_sup / c</th>
+            <th>y_camber / c</th>
+            <th>y_inf / c</th>
+          </tr>
+        </thead>
+        <tbody id="coord-tbody"></tbody>
+      </table>
+    </div>
+
+  </div><!-- .right -->
+</div><!-- .layout -->
+
+<footer>
+  NACA Technical Report 824 · Equazioni analitiche 4-cifre · Zero dipendenze esterne
+</footer>
+
+<script>
+// ── NACA 4-digit core math ──────────────────────────────────────────────────
+
+function thickness(x, t_frac) {
+  // t_frac = t/100
+  const a = t_frac / 0.20;
+  return a * (0.2969 * Math.sqrt(x)
+             - 0.1260 * x
+             - 0.3516 * x * x
+             + 0.2843 * x * x * x
+             - 0.1015 * x * x * x * x);
+}
+
+function camber(x, m, p) {
+  // m, p already as fractions (m/100, p/10)
+  if (m === 0 || p === 0) return { yc: 0, dyc: 0 };
+  let yc, dyc;
+  if (x < p) {
+    yc  = (m / (p * p)) * (2 * p * x - x * x);
+    dyc = (m / (p * p)) * 2 * (p - x);
+  } else {
+    yc  = (m / ((1 - p) * (1 - p))) * (1 - 2 * p + 2 * p * x - x * x);
+    dyc = (m / ((1 - p) * (1 - p))) * 2 * (p - x);
+  }
+  return { yc, dyc };
+}
+
+function airfoilPoint(x, m_frac, p_frac, t_frac) {
+  const yt = thickness(x, t_frac);
+  const { yc, dyc } = camber(x, m_frac, p_frac);
+  const theta = Math.atan(dyc);
+  const xu = x  - yt * Math.sin(theta);
+  const yu = yc + yt * Math.cos(theta);
+  const xl = x  + yt * Math.sin(theta);
+  const yl = yc - yt * Math.cos(theta);
+  return { xu, yu, xl, yl, yc };
+}
+
+// ── SVG helpers ─────────────────────────────────────────────────────────────
+
+const SVG_X0 = 30, SVG_X1 = 790;   // leading/trailing edge x pixels
+const SVG_CY = 150;                  // chord y
+const SVG_W  = SVG_X1 - SVG_X0;    // 760 px = 1 chord
+const SVG_YSCALE = 700;             // y pixels per chord unit
+
+function toSVG(x, y) {
+  return [SVG_X0 + x * SVG_W, SVG_CY - y * SVG_YSCALE];
+}
+
+function buildPath(pts) {
+  return pts.map((p, i) => (i === 0 ? `M${p[0].toFixed(2)},${p[1].toFixed(2)}`
+                                     : `L${p[0].toFixed(2)},${p[1].toFixed(2)}`))
+            .join(' ');
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+
+const N_CURVE = 200;   // points for smooth SVG curve
+
+function render() {
+  const m_int = parseInt(document.getElementById('sl-m').value);
+  const p_int = parseInt(document.getElementById('sl-p').value);
+  const t_int = parseInt(document.getElementById('sl-t').value);
+
+  document.getElementById('val-m').textContent = m_int;
+  document.getElementById('val-p').textContent = p_int;
+  document.getElementById('val-t').textContent = t_int;
+
+  const m = m_int / 100;
+  const p = p_int / 10;
+  const t = t_int / 100;
+
+  const code = `NACA ${m_int}${p_int}${t_int < 10 ? '0'+t_int : t_int}`;
+  document.getElementById('naca-label').textContent = code;
+  document.getElementById('m-code').textContent   = code;
+  document.getElementById('m-thick').textContent  = t_int.toFixed(1) + '%';
+  document.getElementById('m-camber').textContent = m_int.toFixed(1) + '%';
+  document.getElementById('m-pos').textContent    = (p_int * 10).toFixed(1) + '%';
+
+  // ── Smooth curve (cosine spacing for better LE resolution) ──
+  const upperPts = [], lowerPts = [], camberPts = [];
+
+  for (let i = 0; i <= N_CURVE; i++) {
+    const beta = (i / N_CURVE) * Math.PI;
+    const x = (1 - Math.cos(beta)) / 2;  // cosine spacing 0→1
+    const { xu, yu, xl, yl, yc } = airfoilPoint(x, m, p, t);
+    upperPts.push(toSVG(xu, yu));
+    lowerPts.push(toSVG(xl, yl));
+    camberPts.push(toSVG(x, yc));
+  }
+
+  const upperD  = buildPath(upperPts);
+  const lowerD  = buildPath(lowerPts);
+  const camberD = buildPath(camberPts);
+
+  document.getElementById('upper-path').setAttribute('d', upperD);
+  document.getElementById('lower-path').setAttribute('d', lowerD);
+  document.getElementById('camber-path').setAttribute('d', camberD);
+
+  // Fill the airfoil body
+  const allPts = [...upperPts, ...[...lowerPts].reverse()];
+  const fillD  = buildPath(allPts) + ' Z';
+  document.getElementById('upper-fill').setAttribute('d', fillD);
+  document.getElementById('upper-fill').setAttribute('fill', '#00d4ff');
+  document.getElementById('lower-fill').setAttribute('d', fillD);
+  document.getElementById('lower-fill').setAttribute('fill', 'none');
+
+  // ── Table: 21 evenly-spaced stations ──
+  const stations = [];
+  for (let i = 0; i <= 20; i++) stations.push(i / 20);
+
+  const tbody = document.getElementById('coord-tbody');
+  tbody.innerHTML = '';
+
+  stations.forEach((x, idx) => {
+    const { xu, yu, xl, yl } = airfoilPoint(x, m, p, t);
+    const { yc } = airfoilPoint(x, m, p, t);
+
+    const tr = document.createElement('tr');
+    const sign_u = yu >= 0 ? 'pos' : 'neg';
+    const sign_l = yl >= 0 ? 'pos' : 'neg';
+    const sign_c = yc === 0 ? 'sym' : (yc > 0 ? 'pos' : 'neg');
+
+    tr.innerHTML = `
+      <td>${String(idx).padStart(2,'0')}</td>
+      <td>${x.toFixed(4)}</td>
+      <td class="${sign_u}">${yu.toFixed(5)}</td>
+      <td class="${sign_c}">${yc.toFixed(5)}</td>
+      <td class="${sign_l}">${yl.toFixed(5)}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ── Wire up sliders ───────────────────────────────────────────────────────────
+
+['sl-m','sl-p','sl-t'].forEach(id => {
+  document.getElementById(id).addEventListener('input', render);
+});
+
+render();
+</script>
+</body>
+</html>
